@@ -19,13 +19,17 @@
         #gallery-options-panel { margin: 0 auto 10px !important; }
         #fullscreen-close { top: 12px !important; right: 12px !important;
             font-size: 28px !important; padding: 6px 14px !important; }
-        /* Title bottom-left, clear of the app's bottom-right button */
+        /* Fullscreen layout, top to bottom: subreddit + X, title (max 3 lines), media with its own
+           controls, then a clear strip for the app's orange button. Nothing overlaps the media. */
         #fullscreen-title { opacity: 0.9 !important; pointer-events: auto !important;
-            top: auto !important; bottom: 28px !important; left: 12px !important; transform: none !important;
-            max-width: calc(100vw - 110px) !important; text-align: left !important; font-size: 14px !important; }
+            top: 64px !important; bottom: auto !important; left: 12px !important; right: 12px !important;
+            transform: none !important; max-width: none !important; text-align: left !important;
+            font-size: 14px !important; line-height: 1.35 !important; padding: 8px 12px !important;
+            display: -webkit-box !important; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden !important; }
         #gallery-container { padding-bottom: 96px !important; }
-        #fullscreen-content { width: 100vw !important; max-width: 100vw !important;
-            height: 86vh !important; max-height: 86vh !important; }
+        #fullscreen-content { position: fixed !important; top: 140px !important; bottom: 96px !important;
+            left: 0 !important; right: 0 !important; width: 100vw !important; max-width: 100vw !important;
+            height: auto !important; max-height: none !important; }
         #rg-feed-name { color: #FF5700; font: 700 20px/1.2 sans-serif; padding: 0 4px;
             overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
         #rg-fs-sub { display: none; position: fixed; top: 18px; left: 12px; z-index: 2147483648;
@@ -35,7 +39,7 @@
         /* Fullscreen: don't blur/paint the (ever-growing) grid behind the viewer; keep its scroll position */
         body.gallery-fullscreen-open #gallery-container { filter: none !important; opacity: 1 !important;
             visibility: hidden !important; }
-        #rg-status { display: none; position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+        #rg-status { display: none; position: fixed; bottom: 34px; left: 50%; transform: translateX(-50%);
             z-index: 2147483648; background: rgba(0,0,0,0.75); color: #E8E8E8; font: 600 14px/1 sans-serif;
             padding: 9px 14px 9px 34px; border-radius: 999px; white-space: nowrap; pointer-events: none; }
         #rg-status::before { content: ''; position: absolute; left: 12px; top: 50%; width: 12px; height: 12px;
