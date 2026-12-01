@@ -100,6 +100,27 @@
         if (p.title) window.__rgAge[p.title] = a;
     }
 
+    // Resume where you left off (only on app launch, same feed + sort, within 6 hours)
+    const RESUME_KEY = 'rg-resume';
+    const RESUME_MAX_MS = 6 * 3600 * 1000;
+    window.__rgFeedKey = location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
+    if (cfg.resume) {
+        try {
+            const saved = JSON.parse(localStorage.getItem(RESUME_KEY) || 'null');
+            const sort = new URLSearchParams(location.search).get('sort') || 'hot';
+            if (saved && saved.feed === window.__rgFeedKey && saved.sort === sort &&
+                Date.now() - saved.ts < RESUME_MAX_MS && saved.after) {
+                window.__rgResumeAfter = saved.after;
+            }
+        } catch (_) { }
+    }
+    window.__rgSavePos = function (after, sort) {
+        try {
+            if (!after) localStorage.removeItem(RESUME_KEY);
+            else localStorage.setItem(RESUME_KEY, JSON.stringify({ feed: window.__rgFeedKey, sort, after, ts: Date.now() }));
+        } catch (_) { }
+    };
+
     // Rewrite every Reddit listing JSON the script fetches.
     const origFetch = window.fetch;
     // RedGifs API now needs a temporary bearer token; without it the script falls back to
@@ -126,8 +147,26 @@
             } catch (_) { }
             return origFetch.call(this, input, init);
         }
+        // Resume: first listing fetch of this page starts right after the post you were on.
+        if (window.__rgResumeAfter && /reddit\.com\/.*\.json/.test(url) && !/[?&]after=/.test(url)) {
+            const cursor = window.__rgResumeAfter;
+            window.__rgResumeAfter = null;
+            try {
+                const r = await origFetch.call(this, url + '&after=' + encodeURIComponent(cursor) + '&count=25', init);
+                const peek = await r.clone().json();
+                if (peek && peek.data && peek.data.children && peek.data.children.length) {
+                    window.__rgResumed = true;
+                    window.__rgBaseCursor = cursor;
+                    return window.fetch.__process(r);
+                }
+            } catch (_) { }
+            // cursor no longer valid: fall through to a normal first page
+        }
         const res = await origFetch.call(this, input, init);
         if (!/reddit\.com\/.*\.json/.test(url)) return res;
+        return window.fetch.__process(res);
+    };
+    window.fetch.__process = async function (res) {
         try {
             const data = await res.clone().json();
             if (data && data.data && Array.isArray(data.data.children)) {
@@ -139,6 +178,8 @@
                     // subreddit per post, keyed by title (same lookup as age)
                     if (c.data && c.data.title && c.data.subreddit)
                         (window.__rgSub = window.__rgSub || {})[c.data.title] = c.data.subreddit;
+                    if (c.data && c.data.title && c.data.name)
+                        (window.__rgName = window.__rgName || {})[c.data.title] = c.data.name;
                     addAge(c.data);
                 });
                 data.data.children = kids;

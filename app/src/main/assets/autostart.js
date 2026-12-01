@@ -46,6 +46,11 @@
             margin-top: -8px; border: 2px solid #FF5700; border-right-color: transparent; border-radius: 50%;
             animation: rg-spin 0.8s linear infinite; }
         @keyframes rg-spin { to { transform: rotate(360deg); } }
+        #rg-resumed { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            margin: 0 0 10px 0; padding: 8px 12px; border-radius: 8px; background: #272729;
+            color: #D7DADC; font: 14px/1.3 sans-serif; }
+        #rg-resumed button { background: #FF5700; color: #fff; border: none; border-radius: 6px;
+            padding: 8px 12px; font: 600 13px sans-serif; }
         /* Swipe layer over embedded players; bottom strip left open for their controls */
         #fullscreen-content .rg-swipe { position: absolute; left: 0; right: 0; top: 0; bottom: 22%;
             z-index: 5; background: transparent; }
@@ -100,6 +105,52 @@
     const launcher = document.getElementById('gallery-launcher');
     if (launcher && !document.body.classList.contains('gallery-mode')) launcher.click();
 
+    // ---- Resume position: remember the post you're on (fullscreen or grid) ----
+    function savePosFor(rawTitle) {
+        if (!window.__rgSavePos) return;
+        const items = document.querySelectorAll('#gallery-grid .gallery-item');
+        for (const it of items) {
+            const tt = it.querySelector('.gallery-item-title');
+            if (tt && tt.textContent === rawTitle) { savePosItem(it); return; }
+        }
+    }
+    function savePosItem(it) {
+        const prev = it.previousElementSibling;
+        const after = prev && prev.dataset.fullname ? prev.dataset.fullname : (window.__rgBaseCursor || null);
+        const sortEl = document.getElementById('gallery-sort');
+        window.__rgSavePos(after, sortEl ? sortEl.value : 'hot');
+    }
+    let posTick = 0;
+    window.addEventListener('scroll', () => {
+        if (document.body.classList.contains('gallery-fullscreen-open')) return;
+        const now = Date.now();
+        if (now - posTick < 800) return;
+        posTick = now;
+        for (const it of document.querySelectorAll('#gallery-grid .gallery-item')) {
+            if (it.getBoundingClientRect().bottom > 60) { savePosItem(it); break; }
+        }
+    }, { passive: true });
+
+    // Banner when the feed was resumed
+    (function () {
+        let tries = 0;
+        const iv = setInterval(() => {
+            if (++tries > 60) return clearInterval(iv);
+            if (!window.__rgResumed) return;
+            clearInterval(iv);
+            const grid = document.getElementById('gallery-grid');
+            if (!grid || document.getElementById('rg-resumed')) return;
+            const bar = document.createElement('div');
+            bar.id = 'rg-resumed';
+            bar.innerHTML = '<span>Resumed where you left off</span><button type="button">Start over</button>';
+            bar.querySelector('button').addEventListener('click', () => {
+                if (window.__rgSavePos) window.__rgSavePos(null);
+                location.reload();
+            });
+            grid.parentNode.insertBefore(bar, grid);
+        }, 250);
+    })();
+
     // Fullscreen: subreddit label top-left (tap to open that subreddit), post age after the title
     const fsTitle = document.getElementById('fullscreen-title');
     const fsViewer = document.getElementById('fullscreen-viewer');
@@ -117,6 +168,7 @@
             } else if (!(window.__rgSub || {})[t.split('  · ')[0]]) {
                 subLabel.style.display = 'none';
             }
+            if (sub) savePosFor(t);
             const a = (window.__rgAge || {})[t];
             if (a) fsTitle.textContent = t + '  · ' + a;
         }).observe(fsTitle, { childList: true, characterData: true, subtree: true });

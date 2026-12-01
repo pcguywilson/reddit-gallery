@@ -70,6 +70,12 @@
     </PreferenceCategory>
 
     <PreferenceCategory app:title="Startup" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:key="resume"
+            app:summary="On launch, continue from the post you were on if it was the same feed within the last 6 hours"
+            app:title="Resume where I left off" />
         <ListPreference
             app:defaultValue="last"
             app:iconSpaceReserved="false"

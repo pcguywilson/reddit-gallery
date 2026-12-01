@@ -240,6 +240,8 @@ class MainActivity : AppCompatActivity() {
         cb.onCustomViewHidden()
     }
 
+    private var firstFeedLoad = true
+
     private fun inject() {
         val cfg = JSONObject()
             .put("autoplay", prefs.getBoolean("autoplay", true))
@@ -248,6 +250,9 @@ class MainActivity : AppCompatActivity() {
             .put("swipe", prefs.getString("swipe", "vertical"))
             .put("tapNav", prefs.getBoolean("tap_nav", false))
             .put("media", prefs.getString("media_filter", "all"))
+            // Resume only for the first feed loaded after the app starts
+            .put("resume", firstFeedLoad && prefs.getBoolean("resume", true))
+        firstFeedLoad = false
         val js = buildString {
             append("window.__RG_CFG = ").append(cfg.toString()).append(";\n")
             append(bootJs).append("\n;\n")
