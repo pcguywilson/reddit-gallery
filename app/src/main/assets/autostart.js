@@ -32,6 +32,9 @@
             max-width: calc(100vw - 110px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
             background: rgba(0,0,0,0.65); color: #FF5700; font: 700 16px/1.2 sans-serif;
             padding: 8px 12px; border-radius: 6px; text-decoration: none; }
+        /* Fullscreen: don't blur/paint the (ever-growing) grid behind the viewer; keep its scroll position */
+        body.gallery-fullscreen-open #gallery-container { filter: none !important; opacity: 1 !important;
+            visibility: hidden !important; }
         /* Swipe layer over embedded players; bottom strip left open for their controls */
         #fullscreen-content .rg-swipe { position: absolute; left: 0; right: 0; top: 0; bottom: 22%;
             z-index: 5; background: transparent; }
@@ -55,6 +58,25 @@
         label.id = 'rg-feed-name';
         label.textContent = name;
         controls.insertBefore(label, controls.firstChild);
+    }
+
+    // Performance: grid videos only load/play when the script focuses them (play() still works),
+    // never in the background. Grid images load lazily.
+    const gridEl = document.getElementById('gallery-grid');
+    if (gridEl) {
+        const tame = el => {
+            el.querySelectorAll('video').forEach(v => {
+                v.removeAttribute('autoplay');
+                v.autoplay = false;
+                v.preload = 'none';
+                if (document.body.classList.contains('gallery-fullscreen-open')) v.pause();
+            });
+            el.querySelectorAll('img').forEach(i => { i.loading = 'lazy'; i.decoding = 'async'; });
+        };
+        new MutationObserver(muts => {
+            for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) tame(n);
+        }).observe(gridEl, { childList: true });
+        tame(gridEl);
     }
 
     // Media filter from app Settings (click before the launcher so the first load is already filtered).
