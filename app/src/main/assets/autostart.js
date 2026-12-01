@@ -39,7 +39,7 @@
         /* Fullscreen: don't blur/paint the (ever-growing) grid behind the viewer; keep its scroll position */
         body.gallery-fullscreen-open #gallery-container { filter: none !important; opacity: 1 !important;
             visibility: hidden !important; }
-        #rg-status { display: none; position: fixed; bottom: 34px; left: 50%; transform: translateX(-50%);
+        #rg-status { display: none; position: fixed; top: 152px; left: 50%; transform: translateX(-50%);
             z-index: 2147483648; background: rgba(0,0,0,0.75); color: #E8E8E8; font: 600 14px/1 sans-serif;
             padding: 9px 14px 9px 34px; border-radius: 999px; white-space: nowrap; pointer-events: none; }
         #rg-status::before { content: ''; position: absolute; left: 12px; top: 50%; width: 12px; height: 12px;
@@ -51,6 +51,9 @@
             color: #D7DADC; font: 14px/1.3 sans-serif; }
         #rg-resumed button { background: #FF5700; color: #fff; border: none; border-radius: 6px;
             padding: 8px 12px; font: 600 13px sans-serif; }
+        #rg-fs-comments { position: fixed; left: 12px; bottom: 28px; z-index: 2147483648;
+            background: #272729; color: #E8E8E8; font: 600 15px/1 sans-serif; text-decoration: none;
+            padding: 14px 18px; border-radius: 999px; }
         /* Swipe layer over embedded players; bottom strip left open for their controls */
         #fullscreen-content .rg-swipe { position: absolute; left: 0; right: 0; top: 0; bottom: 22%;
             z-index: 5; background: transparent; }
@@ -158,6 +161,11 @@
         const subLabel = document.createElement('a');
         subLabel.id = 'rg-fs-sub';
         fsViewer.appendChild(subLabel);
+        // Comments button, bottom-left (opens the Reddit app via the /comments/ link handler)
+        const cBtn = document.createElement('a');
+        cBtn.id = 'rg-fs-comments';
+        cBtn.textContent = '💬 Comments';
+        fsViewer.appendChild(cBtn);
         new MutationObserver(() => {
             const t = fsTitle.textContent;
             const sub = (window.__rgSub || {})[t];
@@ -169,6 +177,7 @@
                 subLabel.style.display = 'none';
             }
             if (sub) savePosFor(t);
+            if (fsTitle.href && /\/comments\//.test(fsTitle.href)) cBtn.href = fsTitle.href;
             const a = (window.__rgAge || {})[t];
             if (a) fsTitle.textContent = t + '  · ' + a;
         }).observe(fsTitle, { childList: true, characterData: true, subtree: true });
