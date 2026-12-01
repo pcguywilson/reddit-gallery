@@ -35,6 +35,13 @@
         /* Fullscreen: don't blur/paint the (ever-growing) grid behind the viewer; keep its scroll position */
         body.gallery-fullscreen-open #gallery-container { filter: none !important; opacity: 1 !important;
             visibility: hidden !important; }
+        #rg-status { display: none; position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+            z-index: 2147483648; background: rgba(0,0,0,0.75); color: #E8E8E8; font: 600 14px/1 sans-serif;
+            padding: 9px 14px 9px 34px; border-radius: 999px; white-space: nowrap; pointer-events: none; }
+        #rg-status::before { content: ''; position: absolute; left: 12px; top: 50%; width: 12px; height: 12px;
+            margin-top: -8px; border: 2px solid #FF5700; border-right-color: transparent; border-radius: 50%;
+            animation: rg-spin 0.8s linear infinite; }
+        @keyframes rg-spin { to { transform: rotate(360deg); } }
         /* Swipe layer over embedded players; bottom strip left open for their controls */
         #fullscreen-content .rg-swipe { position: absolute; left: 0; right: 0; top: 0; bottom: 22%;
             z-index: 5; background: transparent; }
@@ -132,6 +139,51 @@
         e.stopPropagation();
         location.href = a.href;
     }, true);
+
+    // Fullscreen loading status: what's loading and how long you've waited
+    (function () {
+        const v = document.getElementById('fullscreen-viewer');
+        const content = document.getElementById('fullscreen-content');
+        const loader = document.getElementById('gallery-loader');
+        if (!v || !content) return;
+        const pill = document.createElement('div');
+        pill.id = 'rg-status';
+        v.appendChild(pill);
+        let lastMedia = null, since = Date.now();
+        const atLastPost = () => {
+            const items = document.querySelectorAll('#gallery-grid .gallery-item-title');
+            const last = items.length && items[items.length - 1].textContent;
+            const t = (document.getElementById('fullscreen-title') || {}).textContent || '';
+            return !!last && t.split('  · ')[0] === last;
+        };
+        setInterval(() => {
+            if (!v.classList.contains('active')) { pill.style.display = 'none'; lastMedia = null; return; }
+            const media = content.querySelector('video, img, iframe');
+            if (media !== lastMedia) { lastMedia = media; since = Date.now(); }
+            let msg = '';
+            if (!media) msg = 'Loading';
+            else if (media.tagName === 'IMG') { if (!(media.complete && media.naturalWidth)) msg = 'Loading image'; }
+            else if (media.tagName === 'VIDEO') {
+                const waitingToStart = media.readyState < 3 && (!media.paused || media.readyState === 0);
+                if (waitingToStart && (cfg.autoplay || media.readyState === 0)) {
+                    let pct = '';
+                    try {
+                        if (media.duration > 0 && media.buffered.length)
+                            pct = ' ' + Math.min(99, Math.round(media.buffered.end(media.buffered.length - 1) / media.duration * 100)) + '%';
+                    } catch (_) { }
+                    msg = (media.currentTime > 0 ? 'Buffering' : 'Loading video') + pct;
+                }
+            }
+            if (!msg && loader && loader.style.display === 'block' && /Loading/.test(loader.textContent) && atLastPost())
+                msg = 'Loading more posts';
+            if (msg) {
+                pill.textContent = msg + ' · ' + Math.floor((Date.now() - since) / 1000) + 's';
+                pill.style.display = 'block';
+            } else {
+                pill.style.display = 'none';
+            }
+        }, 250);
+    })();
 
     const viewer = document.getElementById('fullscreen-viewer');
     const key = k => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
