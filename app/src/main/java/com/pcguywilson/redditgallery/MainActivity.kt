@@ -27,6 +27,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.drawerlayout.widget.DrawerLayout
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.preference.PreferenceManager
 import org.json.JSONArray
 import org.json.JSONObject
@@ -45,6 +46,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private lateinit var drawer: DrawerLayout
     private lateinit var fullscreenContainer: FrameLayout
+    private lateinit var swipe: SwipeRefreshLayout
+    /** True while the gallery's fullscreen viewer is open (reported by the page). */
+    @Volatile private var galleryFullscreen = false
     private lateinit var prefs: SharedPreferences
     lateinit var feeds: FeedStore
     lateinit var left: LeftPanel
@@ -88,6 +92,7 @@ class MainActivity : AppCompatActivity() {
         web = findViewById(R.id.web)
         drawer = findViewById(R.id.drawer)
         fullscreenContainer = findViewById(R.id.fullscreen_container)
+        swipe = findViewById(R.id.swipe)
 
         bootJs = assets.open("bootstrap.js").bufferedReader().use { it.readText() }
         startJs = assets.open("autostart.js").bufferedReader().use { it.readText() }
@@ -111,6 +116,7 @@ class MainActivity : AppCompatActivity() {
         })
 
         setupWebView()
+        setupPullToRefresh()
         applyWindowPrefs()
         applyNsfwCookie()
         setupBack()
@@ -196,7 +202,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
                 super.onReceivedError(view, request, error)
-                if (request.isForMainFrame) reveal()
+                if (request.isForMainFrame) { swipe.isRefreshing = false; reveal() }
             }
 
             override fun onPageFinished(view: WebView, url: String) {
@@ -204,6 +210,7 @@ class MainActivity : AppCompatActivity() {
                 pageHost = Uri.parse(url).host
                 CookieManager.getInstance().flush()
                 captureUsername()
+                if (!isListing(url)) swipe.isRefreshing = false
                 if (isListing(url)) {
                     prefs.edit().putString("last_url", url).apply()
                     inject()
@@ -260,15 +267,31 @@ class MainActivity : AppCompatActivity() {
             append(userScript)
             append("\n}\n;\n")
             append(startJs)
+            append(FS_WATCH)
         }
         // Gallery mode is applied synchronously by autostart.js, so it's safe to show right after.
         web.evaluateJavascript(js) { web.postDelayed({ reveal() }, 60) }
+    }
+
+    // Pull down at the top of the grid to reload the feed from the first page.
+    // Off while the fullscreen viewer or a fullscreen video is showing (swipe down there = previous post).
+    private fun setupPullToRefresh() {
+        swipe.setColorSchemeColors(0xFFFF5700.toInt())
+        swipe.setProgressBackgroundColorSchemeColor(0xFF272729.toInt())
+        swipe.setOnChildScrollUpCallback { _, _ ->
+            galleryFullscreen || fullscreenContainer.visibility == View.VISIBLE || web.canScrollVertically(-1)
+        }
+        swipe.setOnRefreshListener {
+            galleryFullscreen = false
+            web.reload()
+        }
     }
 
     private val revealFallback = Runnable { reveal() }
 
     private fun reveal() {
         web.removeCallbacks(revealFallback)
+        swipe.isRefreshing = false
         if (web.alpha < 1f) web.animate().alpha(1f).setDuration(120).start()
     }
 
@@ -380,6 +403,9 @@ class MainActivity : AppCompatActivity() {
 
     private inner class Bridge {
         @JavascriptInterface
+        fun fs(open: Boolean) { galleryFullscreen = open }
+
+        @JavascriptInterface
         fun result(id: Int, ok: Boolean, body: String) {
             pendingFetches[id]?.let { it.ok = ok; it.body = body; it.latch.countDown() }
         }
@@ -484,5 +510,15 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val BASE = "https://old.reddit.com"
         const val REDDIT_PKG = "com.reddit.frontpage"
+
+        /** Reports fullscreen viewer open/closed to the app so pull-to-refresh stays out of its way. */
+        private const val FS_WATCH = """
+;(function () {
+    if (window.__rgFsWatch) return; window.__rgFsWatch = true;
+    var report = function () { RGBridge.fs(document.body.classList.contains('gallery-fullscreen-open')); };
+    new MutationObserver(report).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    report();
+})();
+"""
     }
 }
